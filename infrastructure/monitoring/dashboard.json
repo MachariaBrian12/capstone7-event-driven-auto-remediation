@@ -1,0 +1,70 @@
+{
+  "widgets": [
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 0,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Lambda Evaluator Errors",
+        "view": "timeSeries",
+        "region": "us-east-1",
+        "metrics": [
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "Capstone7Evaluator"
+          ]
+        ],
+        "period": 300,
+        "stat": "Sum"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 0,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Step Functions Failed Executions",
+        "view": "timeSeries",
+        "region": "us-east-1",
+        "metrics": [
+          [
+            "AWS/States",
+            "ExecutionsFailed",
+            "StateMachineArn",
+            "arn:aws:states:us-east-1:325657596892:stateMachine:Capstone7AutoRemediation"
+          ]
+        ],
+        "period": 300,
+        "stat": "Sum"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 6,
+      "width": 24,
+      "height": 6,
+      "properties": {
+        "title": "Audit Queue Visible Messages",
+        "view": "timeSeries",
+        "region": "us-east-1",
+        "metrics": [
+          [
+            "AWS/SQS",
+            "ApproximateNumberOfMessagesVisible",
+            "QueueName",
+            "capstone7-audit-queue"
+          ]
+        ],
+        "period": 300,
+        "stat": "Average"
+      }
+    }
+  ]
+}
