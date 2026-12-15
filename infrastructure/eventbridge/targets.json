@@ -1,0 +1,19 @@
+[
+  {
+    "Id": "Capstone7AuditQueue",
+    "Arn": "arn:aws:sqs:us-east-1:325657596892:capstone7-audit-queue"
+  },
+  {
+    "Id": "Capstone7KinesisStream",
+    "Arn": "arn:aws:kinesis:us-east-1:325657596892:stream/capstone7-security-events",
+    "RoleArn": "arn:aws:iam::325657596892:role/Capstone7EventBridgeRole",
+    "KinesisParameters": {
+      "PartitionKeyPath": "$.detail.resourceId"
+    }
+  },
+  {
+    "Id": "Capstone7RemediationStateMachine",
+    "Arn": "arn:aws:states:us-east-1:325657596892:stateMachine:Capstone7AutoRemediation",
+    "RoleArn": "arn:aws:iam::325657596892:role/Capstone7EventBridgeRole"
+  }
+]

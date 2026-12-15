@@ -1,0 +1,8 @@
+{
+  "ConfigRuleName": "restricted-ssh",
+  "Description": "Detect security groups allowing unrestricted SSH access",
+  "Source": {
+    "Owner": "AWS",
+    "SourceIdentifier": "INCOMING_SSH_DISABLED"
+  }
+}

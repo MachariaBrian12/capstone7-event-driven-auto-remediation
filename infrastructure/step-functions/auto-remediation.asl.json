@@ -1,0 +1,202 @@
+{
+  "Comment": "Detect and remediate unrestricted public SSH ingress.",
+  "StartAt": "EvaluateSecurityGroup",
+  "States": {
+    "EvaluateSecurityGroup": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:325657596892:function:Capstone7Evaluator",
+        "Payload.$": "$"
+      },
+      "ResultPath": "$.Evaluator",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.WorkflowError",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "CheckEvaluation"
+    },
+    "CheckEvaluation": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.Evaluator.Payload.status",
+          "StringEquals": "REMEDIATION_REQUIRED",
+          "Next": "StartRemediation"
+        },
+        {
+          "Variable": "$.Evaluator.Payload.status",
+          "StringEquals": "NO_VIOLATION_FOUND",
+          "Next": "NotifyNoViolation"
+        }
+      ],
+      "Default": "NotifyIgnored"
+    },
+    "StartRemediation": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:ssm:startAutomationExecution",
+      "Parameters": {
+        "DocumentName": "Capstone7-Remediate-SSH",
+        "Parameters": {
+          "SecurityGroupId.$": "States.Array($.Evaluator.Payload.securityGroupId)",
+          "AutomationAssumeRole": [
+            "arn:aws:iam::325657596892:role/Capstone7SSMAutomationRole"
+          ]
+        }
+      },
+      "ResultPath": "$.StartRemediation",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.TaskFailed"
+          ],
+          "IntervalSeconds": 3,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.WorkflowError",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "WaitForRemediation"
+    },
+    "WaitForRemediation": {
+      "Type": "Wait",
+      "Seconds": 15,
+      "Next": "CheckRemediationStatus"
+    },
+    "CheckRemediationStatus": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:ssm:describeAutomationExecutions",
+      "Parameters": {
+        "Filters": [
+          {
+            "Key": "ExecutionId",
+            "Values.$": "States.Array($.StartRemediation.AutomationExecutionId)"
+          }
+        ],
+        "MaxResults": 1
+      },
+      "ResultPath": "$.AutomationStatus",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.TaskFailed"
+          ],
+          "IntervalSeconds": 3,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.WorkflowError",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "IsRemediationComplete"
+    },
+    "IsRemediationComplete": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.AutomationStatus.AutomationExecutionMetadataList[0].AutomationExecutionStatus",
+          "IsPresent": false,
+          "Next": "WaitForRemediation"
+        },
+        {
+          "Variable": "$.AutomationStatus.AutomationExecutionMetadataList[0].AutomationExecutionStatus",
+          "StringEquals": "Success",
+          "Next": "NotifySuccess"
+        },
+        {
+          "Variable": "$.AutomationStatus.AutomationExecutionMetadataList[0].AutomationExecutionStatus",
+          "StringEquals": "Failed",
+          "Next": "NotifyFailure"
+        },
+        {
+          "Variable": "$.AutomationStatus.AutomationExecutionMetadataList[0].AutomationExecutionStatus",
+          "StringEquals": "TimedOut",
+          "Next": "NotifyFailure"
+        },
+        {
+          "Variable": "$.AutomationStatus.AutomationExecutionMetadataList[0].AutomationExecutionStatus",
+          "StringEquals": "Cancelled",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Default": "WaitForRemediation"
+    },
+    "NotifySuccess": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "arn:aws:sns:us-east-1:325657596892:Capstone7-Remediation-Notifications",
+        "Subject": "Capstone 7: SSH remediation successful",
+        "Message.$": "States.Format('Remediation completed for security group {}. Automation execution: {}', $.Evaluator.Payload.securityGroupId, $.StartRemediation.AutomationExecutionId)"
+      },
+      "End": true
+    },
+    "NotifyNoViolation": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "arn:aws:sns:us-east-1:325657596892:Capstone7-Remediation-Notifications",
+        "Subject": "Capstone 7: No SSH violation",
+        "Message": "The evaluator found no unrestricted public SSH ingress. No remediation was performed."
+      },
+      "End": true
+    },
+    "NotifyIgnored": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "arn:aws:sns:us-east-1:325657596892:Capstone7-Remediation-Notifications",
+        "Subject": "Capstone 7: Event ignored",
+        "Message.$": "States.JsonToString($.Evaluator.Payload)"
+      },
+      "End": true
+    },
+    "NotifyFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "arn:aws:sns:us-east-1:325657596892:Capstone7-Remediation-Notifications",
+        "Subject": "Capstone 7: Remediation workflow failed",
+        "Message.$": "States.JsonToString($)"
+      },
+      "Next": "WorkflowFailed"
+    },
+    "WorkflowFailed": {
+      "Type": "Fail",
+      "Error": "RemediationWorkflowFailed",
+      "Cause": "Evaluation or remediation failed. See the execution history and SNS notification."
+    }
+  }
+}

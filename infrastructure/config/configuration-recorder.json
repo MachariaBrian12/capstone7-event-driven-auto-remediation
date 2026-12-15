@@ -1,0 +1,8 @@
+{
+  "name": "default",
+  "roleARN": "arn:aws:iam::325657596892:role/aws-service-role/config.amazonaws.com/AWSServiceRoleForConfig",
+  "recordingGroup": {
+    "allSupported": true,
+    "includeGlobalResourceTypes": false
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "0.3",
+  "description": "Safely remove unrestricted IPv4 SSH ingress from a specified security group while preserving unrelated ingress rules.",
+  "assumeRole": "{{ AutomationAssumeRole }}",
+  "parameters": {
+    "SecurityGroupId": {
+      "type": "String",
+      "description": "Security group to inspect and remediate.",
+      "allowedPattern": "^sg-[0-9a-fA-F]+$"
+    },
+    "AutomationAssumeRole": {
+      "type": "String",
+      "description": "IAM role assumed by Systems Manager Automation."
+    }
+  },
+  "mainSteps": [
+    {
+      "name": "RemovePublicSSHIngress",
+      "action": "aws:executeScript",
+      "description": "Find and revoke only IPv4 public ingress permissions that expose TCP port 22.",
+      "isEnd": true,
+      "inputs": {
+        "Runtime": "python3.11",
+        "Handler": "handler",
+        "InputPayload": {
+          "SecurityGroupId": "{{ SecurityGroupId }}"
+        },
+        "Script": "\nimport boto3\nimport json\n\ndef handler(event, context):\n    group_id = event[\"SecurityGroupId\"]\n    ec2 = boto3.client(\"ec2\")\n\n    result = ec2.describe_security_groups(\n        GroupIds=[group_id]\n    )\n\n    groups = result.get(\"SecurityGroups\", [])\n    if not groups:\n        raise Exception(\"Security group not found: \" + group_id)\n\n    group = groups[0]\n    revoked = []\n\n    for permission in group.get(\"IpPermissions\", []):\n        protocol = str(permission.get(\"IpProtocol\", \"\")).lower()\n\n        if protocol == \"tcp\":\n            start = permission.get(\"FromPort\", -1)\n            end = permission.get(\"ToPort\", -1)\n            exposes_ssh = start <= 22 <= end\n        elif protocol == \"-1\":\n            exposes_ssh = True\n        else:\n            exposes_ssh = False\n\n        if not exposes_ssh:\n            continue\n\n        public_ranges = [\n            {\"CidrIp\": item[\"CidrIp\"]}\n            for item in permission.get(\"IpRanges\", [])\n            if item.get(\"CidrIp\") == \"0.0.0.0/0\"\n        ]\n\n        if not public_ranges:\n            continue\n\n        revoke_permission = {\n            \"IpProtocol\": permission[\"IpProtocol\"],\n            \"IpRanges\": public_ranges\n        }\n\n        if protocol != \"-1\":\n            revoke_permission[\"FromPort\"] = permission[\"FromPort\"]\n            revoke_permission[\"ToPort\"] = permission[\"ToPort\"]\n\n        ec2.revoke_security_group_ingress(\n            GroupId=group_id,\n            IpPermissions=[revoke_permission]\n        )\n\n        revoked.append({\n            \"protocol\": protocol,\n            \"fromPort\": permission.get(\"FromPort\"),\n            \"toPort\": permission.get(\"ToPort\"),\n            \"cidrs\": [item[\"CidrIp\"] for item in public_ranges]\n        })\n\n    response = {\n        \"securityGroupId\": group_id,\n        \"groupName\": group.get(\"GroupName\"),\n        \"revokedRules\": revoked,\n        \"revokedCount\": len(revoked),\n        \"status\": \"REMEDIATED\" if revoked else \"NO_PUBLIC_SSH_FOUND\"\n    }\n\n    print(json.dumps(response))\n    return response\n"
+      }
+    }
+  ]
+}

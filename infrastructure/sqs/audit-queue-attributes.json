@@ -1,0 +1,6 @@
+{
+  "VisibilityTimeout": "60",
+  "MessageRetentionPeriod": "345600",
+  "ReceiveMessageWaitTimeSeconds": "20",
+  "RedrivePolicy": "{\"deadLetterTargetArn\": \"arn:aws:sqs:us-east-1:325657596892:capstone7-audit-dlq\", \"maxReceiveCount\": \"5\"}"
+}

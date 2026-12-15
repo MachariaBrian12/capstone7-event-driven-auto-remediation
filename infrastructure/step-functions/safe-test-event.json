@@ -1,0 +1,10 @@
+{
+  "source": "aws.config",
+  "detail-type": "Config Rules Compliance Change",
+  "detail": {
+    "configRuleName": "test-unrelated-rule",
+    "complianceType": "NON_COMPLIANT",
+    "resourceType": "AWS::EC2::SecurityGroup",
+    "resourceId": "sg-test-safe-path"
+  }
+}

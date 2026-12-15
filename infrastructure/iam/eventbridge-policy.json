@@ -1,0 +1,23 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "states:StartExecution"
+      ],
+      "Resource": "arn:aws:states:us-east-1:325657596892:stateMachine:Capstone7AutoRemediation"
+    },
+    {
+      "Sid": "AllowKinesisEventDelivery",
+      "Effect": "Allow",
+      "Action": [
+        "kinesis:PutRecord",
+        "kinesis:PutRecords",
+        "kinesis:DescribeStream",
+        "kinesis:DescribeStreamSummary"
+      ],
+      "Resource": "arn:aws:kinesis:us-east-1:325657596892:stream/capstone7-security-events"
+    }
+  ]
+}

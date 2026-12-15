@@ -1,0 +1,18 @@
+{
+  "source": [
+    "aws.config"
+  ],
+  "detail-type": [
+    "Config Rules Compliance Change"
+  ],
+  "detail": {
+    "configRuleName": [
+      "restricted-ssh"
+    ],
+    "newEvaluationResult": {
+      "complianceType": [
+        "NON_COMPLIANT"
+      ]
+    }
+  }
+}
