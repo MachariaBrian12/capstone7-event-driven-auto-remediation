@@ -1,4 +1,4 @@
-# Capstone 7: Event-Driven Auto-Remediation and Observability on AWS
+# Capstone 8: Event-Driven Auto-Remediation and Observability on AWS
 
 ## Project Goal
 Build an event-driven AWS solution that detects security violations,
